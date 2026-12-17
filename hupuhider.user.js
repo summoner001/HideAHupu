@@ -81,16 +81,18 @@
   document.body.append(box);
 
   // Add a "[hide]" button after every comment author name
+  // Logged in the name is a link (.username), logged out it is a plain span
+  const AUTHOR = ".comment__submitted .username, .comment__submitted > span:not(.username_postfix)";
   document.querySelectorAll("article[data-comment-user-id]").forEach((c) => {
-    const link = c.querySelector(".comment__submitted a.username");
-    if (!link) return;
+    const author = c.querySelector(AUTHOR);
+    if (!author) return;
     const btn = makeButton("[hide]", () => {
-      users[c.dataset.commentUserId] = link.textContent.trim();
+      users[c.dataset.commentUserId] = author.textContent.trim();
       save();
       apply();
     });
     btn.style.cssText = "border:0;background:none;cursor:pointer;font-size:smaller";
-    link.after(" ", btn);
+    author.after(" ", btn);
   });
 
   apply();
