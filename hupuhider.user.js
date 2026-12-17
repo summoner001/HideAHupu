@@ -6,7 +6,7 @@
 
 // ==UserScript==
 // @name         HUP user hider
-// @version      1.0
+// @version      1.1
 // @match        https://hup.hu/*
 // @grant        none
 // @license      MIT
