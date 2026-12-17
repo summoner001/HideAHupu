@@ -1,4 +1,6 @@
-Run:
+You can hide users comments on https://hup.hu even when you're logged out.
+
+How to use:
 
 1) install the Violentmonkey (or Tampermonkey) extension,
 2) create a new script,
