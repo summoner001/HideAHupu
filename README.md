@@ -11,7 +11,7 @@ How to use:
 Assumptions: HUP keeps data-comment-user-id on comments and puts replies in the next "div.indented"; the list is stored per browser (localStorage);only comments are hidden.
 
   // Settings:
-  const DEFAULT_USERS = {}; // used only on the first run: id -> name
-  const HIDE_CONTENT_DEFAULT = false; // newly blocked users: also hide topics, blogs, articles
-  const HIDE_REPLIES = false; // true: hide the whole reply thread of a hidden comment too
-  const HIDDEN_TAGS = ["pol"]; // Tags to hide: write each in quotes, separated by commas, no brackets needed, e.g. ["pol", "ai", "llm"]
+  - const DEFAULT_USERS = {}; // used only on the first run: id -> name
+  - const HIDE_CONTENT_DEFAULT = false; // newly blocked users: also hide topics, blogs, articles
+  - const HIDE_REPLIES = false; // true: hide the whole reply thread of a hidden comment too
+  - const HIDDEN_TAGS = ["pol"]; // Tags to hide: write each in quotes, separated by commas, no brackets needed, e.g. ["pol", "ai", "llm"]
