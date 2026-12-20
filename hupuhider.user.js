@@ -2,12 +2,12 @@
 // 3) reload hup.hu. Block users with the "[hide]" button, manage them in the "Hidden" panel.
 // Assumptions: authors are matched by user id (links), otherwise by name; sidebar lists without
 // author can only be tag-filtered; the list is stored per browser (localStorage).
-// Per user, the tick in the panel list decides if topics, blogs, articles are hidden too.
+// Per user, the ticks in the panel list decide what else is hidden (hover them for details).
 
 // ==UserScript==
 // @name         HUP user hider
-// @version      3.4
-// @description  Hide users, [pol] tagged content and chosen words in titles on hup.hu
+// @version      1.0
+// @description  Hide users, [pol] tagged content and chosen words and mentions of hidden users on hup.hu
 // @match        https://hup.hu/*
 // @grant        none
 // @license      MIT
@@ -23,9 +23,11 @@
   const HIDE_REPLIES = false; // true: hide the whole reply thread of a hidden comment too
   const HIDDEN_TAGS = ["pol"]; // Tags to hide: write each in quotes, separated by commas, no brackets needed, e.g. ["pol", "ai", "llm"]
   const HIDDEN_WORDS = []; // Words to hide anywhere in a title, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
+  const HIDDEN_TEXT = []; // Words to hide in the text of comments and posts, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
+  const HIDE_MENTIONS_DEFAULT = false; // newly blocked users: also hide titles and texts that mention their name
   const STORAGE_KEY = "hupHiddenUsers";
 
-  // users: key (user id or "name:<lowercase name>") -> { name, content }
+  // users: key (user id or "name:<lowercase name>") -> { name, content, mentions }
   let users = {};
   let forced = false; // "Show anyway" was clicked on a blocked page
   try {
@@ -35,7 +37,10 @@
   }
   // Older versions stored only the name as a string
   for (const [key, value] of Object.entries(users)) {
-    if (typeof value === "string") users[key] = { name: value, content: HIDE_CONTENT_DEFAULT };
+    if (typeof value === "string") {
+      users[key] = { name: value, content: HIDE_CONTENT_DEFAULT, mentions: HIDE_MENTIONS_DEFAULT };
+    }
+    users[key].mentions = !!users[key].mentions;
   }
 
   function save() {
@@ -70,6 +75,26 @@
     return HIDDEN_WORDS.some((w) => w && text.includes(w.toLowerCase()));
   }
 
+  // True if the text field of an item (comment, post, teaser) contains a hidden word
+  function hasHiddenText(item, selector) {
+    if (!HIDDEN_TEXT.length) return false;
+    const field = item.querySelector(selector);
+    const text = field ? field.textContent.toLowerCase() : "";
+    return HIDDEN_TEXT.some((w) => w && text.includes(w.toLowerCase()));
+  }
+
+  // Matches the name of any user with "mentions" ticked as a whole word (e.g. "bzt", "bzt-nek")
+  function mentionRegex() {
+    const names = Object.values(users)
+      .filter((e) => e.mentions)
+      .map((e) => e.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .filter(Boolean);
+    if (!names.length) return null;
+    return new RegExp("(?<![\\p{L}\\p{N}_])(?:" + names.join("|") + ")(?![\\p{L}\\p{N}_])", "iu");
+  }
+
+  const textOf = (item, selector) => clean(item.querySelector(selector));
+
   const isBlockedTitle = (title, tagLinks) => hasHiddenTag(title, tagLinks) || hasHiddenWord(title);
 
   function show(el, hidden) {
@@ -88,13 +113,18 @@
       if (id && id in users) return users[id];
       return byName.get((item.dataset.authorName || "").toLowerCase());
     };
+    const mention = mentionRegex();
+    const mentioned = (text) => !!mention && mention.test(text);
+    const titleHidden = (title, tags) => isBlockedTitle(title, tags) || mentioned(title);
+    const textHidden = (item, selector) =>
+      hasHiddenText(item, selector) || mentioned(textOf(item, selector));
     const userHidden = (item) => !!entryOf(item);
     const contentHidden = (item) => !!(entryOf(item) && entryOf(item).content);
 
     // Sidebar lists have only titles: tag filter only
     document.querySelectorAll('[class*="region-sidebar"] li').forEach((li) => {
       const link = li.querySelector('a[href*="/node/"], a[href*="/cikkek/"]');
-      if (link) show(li, isBlockedTitle(clean(link), []));
+      if (link) show(li, titleHidden(clean(link), []));
     });
 
     // Topic tables: forum lists, front page "active topics", etc.
@@ -102,21 +132,23 @@
       .querySelectorAll("table.forum__topic_list tbody tr, table.views-view-table tbody tr")
       .forEach((row) => {
         const link = row.querySelector('a[href*="/node/"]');
-        show(row, contentHidden(row) || (!!link && isBlockedTitle(clean(link), [])));
+        show(row, contentHidden(row) || (!!link && titleHidden(clean(link), [])));
       });
 
     // News and blog teasers
     document.querySelectorAll("article.node--view-mode-teaser").forEach((a) => {
       const title = clean(a.querySelector("h2"));
       const tags = a.querySelectorAll(".field--name-field-tags a");
-      show(a.closest(".views-row") || a, contentHidden(a) || isBlockedTitle(title, tags));
+      const hidden = contentHidden(a) || titleHidden(title, tags) ||
+        textHidden(a, ".field--name-teaser, .field--name-body");
+      show(a.closest(".views-row") || a, hidden);
     });
 
     // Comments (also in the "top rated" sidebar list)
     document.querySelectorAll("#comments div.indented").forEach((d) => show(d, false));
     document.querySelectorAll("article[data-comment-user-id]").forEach((c) => {
       const hidden = userHidden(c);
-      show(c.closest(".item-list li") || c, hidden);
+      show(c.closest(".item-list li") || c, hidden || textHidden(c, ".field--name-comment-body"));
       const next = c.nextElementSibling;
       if (hidden && HIDE_REPLIES && next && next.matches("div.indented")) show(next, true);
     });
@@ -131,6 +163,12 @@
         reason = "it has a " + HIDDEN_TAGS.map((t) => "[" + t.toUpperCase() + "]").join(" / ") + " tag";
       } else if (hasHiddenWord(title)) {
         reason = "its title contains a hidden word";
+      } else if (mentioned(title)) {
+        reason = "its title mentions a hidden user";
+      } else if (hasHiddenText(node, ".field--name-body")) {
+        reason = "its text contains a hidden word";
+      } else if (mentioned(textOf(node, ".field--name-body"))) {
+        reason = "its text mentions a hidden user";
       } else if (contentHidden(node)) {
         reason = "its author (" + node.dataset.authorName + ") is hidden";
       }
@@ -165,7 +203,16 @@
         save();
         apply();
       });
-      row.append(tick, " " + entry.name + " ", makeButton("restore", () => {
+      const tickMentions = document.createElement("input");
+      tickMentions.type = "checkbox";
+      tickMentions.checked = entry.mentions;
+      tickMentions.title = "Also hide titles, posts and comments that mention the name of this user";
+      tickMentions.addEventListener("change", () => {
+        entry.mentions = tickMentions.checked;
+        save();
+        apply();
+      });
+      row.append(tick, tickMentions, " " + entry.name + " ", makeButton("restore", () => {
         delete users[key];
         save();
         apply();
@@ -175,7 +222,12 @@
   }
 
   function block(key, name) {
-    users[key] = { name, content: key in users ? users[key].content : HIDE_CONTENT_DEFAULT };
+    const old = users[key];
+    users[key] = {
+      name,
+      content: old ? old.content : HIDE_CONTENT_DEFAULT,
+      mentions: old ? old.mentions : HIDE_MENTIONS_DEFAULT,
+    };
     save();
     apply();
   }
@@ -200,10 +252,7 @@
   const panel = document.createElement("div");
   panel.hidden = true;
   const list = document.createElement("div");
-  const help = document.createElement("div");
-  help.textContent = "Ticked = topics, blogs, articles hidden too";
-  help.style.fontSize = "smaller";
-  panel.append(help, list);
+  panel.append(list);
   const toggle = makeButton("", () => (panel.hidden = !panel.hidden));
   box.append(panel, toggle);
   document.body.append(box);
