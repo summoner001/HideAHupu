@@ -6,8 +6,8 @@
 
 // ==UserScript==
 // @name         HUP user hider
-// @version      1.2
-// @description  Hide users and [pol] tagged content on hup.hu
+// @version      3.4
+// @description  Hide users, [pol] tagged content and chosen words in titles on hup.hu
 // @match        https://hup.hu/*
 // @grant        none
 // @license      MIT
@@ -19,9 +19,10 @@
 
   // Settings
   const DEFAULT_USERS = {}; // used only on the first run: id -> name
-  const HIDE_CONTENT_DEFAULT = false; // newly blocked users: also hide topics, blogs, articles
+  const HIDE_CONTENT_DEFAULT = true; // newly blocked users: also hide topics, blogs, articles
   const HIDE_REPLIES = false; // true: hide the whole reply thread of a hidden comment too
   const HIDDEN_TAGS = ["pol"]; // Tags to hide: write each in quotes, separated by commas, no brackets needed, e.g. ["pol", "ai", "llm"]
+  const HIDDEN_WORDS = []; // Words to hide anywhere in a title, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
   const STORAGE_KEY = "hupHiddenUsers";
 
   // users: key (user id or "name:<lowercase name>") -> { name, content }
@@ -64,6 +65,13 @@
     });
   }
 
+  function hasHiddenWord(title) {
+    const text = title.toLowerCase();
+    return HIDDEN_WORDS.some((w) => w && text.includes(w.toLowerCase()));
+  }
+
+  const isBlockedTitle = (title, tagLinks) => hasHiddenTag(title, tagLinks) || hasHiddenWord(title);
+
   function show(el, hidden) {
     el.style.display = hidden ? "none" : "";
   }
@@ -86,7 +94,7 @@
     // Sidebar lists have only titles: tag filter only
     document.querySelectorAll('[class*="region-sidebar"] li').forEach((li) => {
       const link = li.querySelector('a[href*="/node/"], a[href*="/cikkek/"]');
-      if (link) show(li, hasHiddenTag(clean(link), []));
+      if (link) show(li, isBlockedTitle(clean(link), []));
     });
 
     // Topic tables: forum lists, front page "active topics", etc.
@@ -94,14 +102,14 @@
       .querySelectorAll("table.forum__topic_list tbody tr, table.views-view-table tbody tr")
       .forEach((row) => {
         const link = row.querySelector('a[href*="/node/"]');
-        show(row, contentHidden(row) || (!!link && hasHiddenTag(clean(link), [])));
+        show(row, contentHidden(row) || (!!link && isBlockedTitle(clean(link), [])));
       });
 
     // News and blog teasers
     document.querySelectorAll("article.node--view-mode-teaser").forEach((a) => {
       const title = clean(a.querySelector("h2"));
       const tags = a.querySelectorAll(".field--name-field-tags a");
-      show(a.closest(".views-row") || a, contentHidden(a) || hasHiddenTag(title, tags));
+      show(a.closest(".views-row") || a, contentHidden(a) || isBlockedTitle(title, tags));
     });
 
     // Comments (also in the "top rated" sidebar list)
@@ -121,6 +129,8 @@
       let reason = "";
       if (hasHiddenTag(title, tags)) {
         reason = "it has a " + HIDDEN_TAGS.map((t) => "[" + t.toUpperCase() + "]").join(" / ") + " tag";
+      } else if (hasHiddenWord(title)) {
+        reason = "its title contains a hidden word";
       } else if (contentHidden(node)) {
         reason = "its author (" + node.dataset.authorName + ") is hidden";
       }
