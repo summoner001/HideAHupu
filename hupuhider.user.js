@@ -6,9 +6,11 @@
 
 // ==UserScript==
 // @name         HUP user hider
-// @version      1.0
+// @version      1.1
 // @description  Hide users, [pol] tagged content and chosen words and mentions of hidden users on hup.hu
 // @match        https://hup.hu/*
+// @homepageURL  https://github.com/summoner001/HideAHupu
+// @downloadURL  https://raw.githubusercontent.com/summoner001/HideAHupu/refs/heads/main/hupuhider.user.js
 // @grant        none
 // @license      MIT
 // @author       summoner
@@ -19,12 +21,12 @@
 
   // Settings
   const DEFAULT_USERS = {}; // used only on the first run: id -> name
-  const HIDE_CONTENT_DEFAULT = true; // newly blocked users: also hide topics, blogs, articles
-  const HIDE_REPLIES = false; // true: hide the whole reply thread of a hidden comment too
+  const HIDE_CONTENT_DEFAULT = false; // if true: newly blocked users: also hide topics, blogs, articles
+  const HIDE_REPLIES = false; // if true: hide the whole reply thread of a hidden comment too
   const HIDDEN_TAGS = ["pol"]; // Tags to hide: write each in quotes, separated by commas, no brackets needed, e.g. ["pol", "ai", "llm"]
   const HIDDEN_WORDS = []; // Words to hide anywhere in a title, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
-  const HIDDEN_TEXT = []; // Words to hide in the text of comments and posts, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
-  const HIDE_MENTIONS_DEFAULT = false; // newly blocked users: also hide titles and texts that mention their name
+  const HIDDEN_TEXT = []; // Words to hide in the text of comments and posts, in quotes, separated by commas, e.g. ["bitcoin"]
+  const HIDE_MENTIONS_DEFAULT = false; // if true: newly blocked users: also hide titles and texts that mention their name
   const STORAGE_KEY = "hupHiddenUsers";
 
   // users: key (user id or "name:<lowercase name>") -> { name, content, mentions }
