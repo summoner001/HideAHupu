@@ -25,7 +25,7 @@
   const HIDE_REPLIES = false; // if true: hide the whole reply thread of a hidden comment too
   const HIDDEN_TAGS = ["pol"]; // Tags to hide: write each in quotes, separated by commas, no brackets needed, e.g. ["pol", "ai", "llm"]
   const HIDDEN_WORDS = []; // Words to hide anywhere in a title, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
-  const HIDDEN_TEXT = []; // Words to hide in the text of comments and posts, in quotes, separated by commas, e.g. ["bitcoin"]
+  const HIDDEN_TEXT = []; // Words to hide in the text of comments and posts, in quotes, separated by commas, e.g. ["internet", "bitcoin"]
   const HIDE_MENTIONS_DEFAULT = false; // if true: newly blocked users: also hide titles and texts that mention their name
   const STORAGE_KEY = "hupHiddenUsers";
 
